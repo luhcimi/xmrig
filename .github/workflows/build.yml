@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "src/donate.h"
-      - ".github/workflows/build.yml"
+      - 'src/donate.h'
+      - '.github/workflows/build.yml'
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             name: macos-arm64
 
           - os: windows-latest
@@ -26,38 +26,63 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           submodules: recursive
 
+      # macOS dependencies
       - name: Install macOS dependencies
         if: runner.os == 'macOS'
         run: |
           brew install cmake libuv openssl hwloc
 
+      # macOS configure
       - name: Configure macOS
         if: runner.os == 'macOS'
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWITH_HWLOC=ON -DWITH_OPENCL=OFF -DWITH_CUDA=OFF
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DOPENSSL_ROOT_DIR=$(brew --prefix openssl) \
+            -DWITH_HWLOC=ON \
+            -DWITH_OPENCL=OFF \
+            -DWITH_CUDA=OFF
 
+      # Windows dependencies
+      - name: Download Windows dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/xmrig/xmrig-deps.git "$env:RUNNER_TEMP/xmrig-deps"
+
+      # Windows configure
       - name: Configure Windows
         if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DWITH_HWLOC=OFF -DWITH_OPENCL=OFF -DWITH_CUDA=OFF
+          cmake -S . -B build `
+            -G "Visual Studio 18 2026" `
+            -A x64 `
+            -DXMRIG_DEPS="$env:RUNNER_TEMP/xmrig-deps/msvc2026/x64" `
+            -DWITH_OPENCL=OFF `
+            -DWITH_CUDA=OFF
 
+      # Build
       - name: Build
         run: cmake --build build --config Release --parallel 3
 
+      # Package
       - name: Package
         shell: bash
         run: |
           mkdir -p package
+
           if [ "$RUNNER_OS" = "Windows" ]; then
             cp build/Release/xmrig.exe package/
           else
             cp build/xmrig package/
           fi
 
+      # Upload
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
