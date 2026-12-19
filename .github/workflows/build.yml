@@ -34,7 +34,14 @@ jobs:
       - name: Install macOS dependencies
         if: runner.os == 'macOS'
         run: |
-          brew install cmake libuv openssl hwloc
+          brew install cmake libuv openssl wget automake libtool autoconf
+
+      - name: Build static hwloc
+        if: runner.os == 'macOS'
+        run: |
+          cd scripts
+          chmod +x build.hwloc.sh
+          ./build.hwloc.sh
 
       # macOS configure
       - name: Configure macOS
@@ -43,6 +50,8 @@ jobs:
           cmake -S . -B build \
             -DCMAKE_BUILD_TYPE=Release \
             -DOPENSSL_ROOT_DIR=$(brew --prefix openssl) \
+            -DHWLOC_INCLUDE_DIR=./scripts/deps/include \
+            -DHWLOC_LIBRARY=./scripts/deps/lib/libhwloc.a \
             -DWITH_HWLOC=ON \
             -DWITH_OPENCL=OFF \
             -DWITH_CUDA=OFF
