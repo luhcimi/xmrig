@@ -84,7 +84,7 @@ jobs:
 
       # Upload
       - name: Upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: xmrig-${{ matrix.name }}-0donate
           path: package/*
